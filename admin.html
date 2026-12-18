@@ -369,7 +369,7 @@
 
     <button class="nav-item active" data-page="payroll"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></span>หน้าหลัก</button>
     <button class="nav-item" data-page="adjust"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16" cy="14" r="1"/></svg></span>พิเศษ / หักเงิน</button>
-    <button class="nav-item" data-page="punches"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>แก้ไขเวลา</button>
+    <button class="nav-item" data-page="punches"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>ปรับปรุงเวลา</button>
     <button class="nav-item" data-page="shifts"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>รอบกะค้าง</button>
     <button class="nav-item" data-page="employee"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.3-5 6.5-5s5.7 1.8 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2 .4 3.4 2 4 4.5"/></svg></span>จัดการพนักงาน</button>
     <button class="nav-item" data-page="admin"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l2 2M14 9l2 2"/></svg></span>ผู้ดูแลระบบ</button>
@@ -462,12 +462,12 @@
       </section>
 
       <!-- ===== จัดการพนักงาน ===== -->
-      <!-- ===== แก้ไขเวลาลงเวลา ===== -->
+      <!-- ===== ปรับปรุงเวลา ===== -->
       <section data-section="punches" class="hidden">
         <div class="page-head">
           <div class="title-block">
-            <h1>แก้ไขเวลาลงเวลา</h1>
-            <div class="sub"></div>
+            <h1>ปรับปรุงเวลา</h1>
+            <div class="sub">แก้เวลาที่พนักงานกดผิด เช่น พักจริง 10:00 แต่กดเป็น 10:30</div>
           </div>
         </div>
 
@@ -485,6 +485,23 @@
           <div class="form-actions"><button id="peLoadBtn" class="btn outline">แสดงรายการ</button></div>
           <div id="peList" style="margin-top:16px"></div>
           <div id="peMsg" class="msg"></div>
+        </div>
+
+        <div class="card card-pad">
+          <h2>เพิ่มช่วงพักที่ขาด</h2>
+          <div class="grid2">
+            <div class="field" style="margin:0">
+              <label for="peBreakStart">เริ่มพัก</label>
+              <input id="peBreakStart" type="time">
+            </div>
+            <div class="field" style="margin:0">
+              <label for="peBreakEnd">กลับจากพัก</label>
+              <input id="peBreakEnd" type="time">
+            </div>
+          </div>
+          <div class="hint">ใช้เมื่อพนักงานไม่ได้กดเริ่มพักและกลับจากพัก ช่วงพักต้องอยู่ระหว่างเข้างานกับออกงานของรอบเดียวกัน ระบบจะบันทึกเป็นคู่และคำนวณชั่วโมงใหม่</div>
+          
+<div class="form-actions"><button id="peAddBtn" class="btn">เพิ่มช่วงพัก</button></div>
         </div>
 
         <div id="peEditCard" class="card card-pad hidden">
@@ -940,6 +957,31 @@ $('peSaveBtn').addEventListener('click', async () => {
     });
     if (res.ok) {
       showMsg(msg, res.message, true);
+      loadPunchesForEdit();
+      msg.className = 'msg ok';
+      msg.textContent = res.message;
+    } else {
+      showMsg(msg, res.error, false);
+    }
+  } catch (e) {
+    showMsg(msg, 'เชื่อมต่อไม่ได้ กรุณาลองใหม่', false);
+  }
+});
+
+$('peAddBtn').addEventListener('click', async () => {
+  const msg = $('peMsg');
+  const name = $('pePerson').value;
+  const date = $('peDate').value;
+  const startTime = $('peBreakStart').value;
+  const endTime = $('peBreakEnd').value;
+  if (!name || !date) return showMsg(msg, 'กรุณาเลือกพนักงานและวันที่', false);
+  if (!startTime || !endTime) return showMsg(msg, 'กรุณาระบุเวลาเริ่มพักและกลับจากพัก', false);
+  if (!confirm(`เพิ่มช่วงพัก ${startTime} - ${endTime} ของ ${name} (วันที่ ${date}) ?`)) return;
+  try {
+    const res = await adminPost({ action: 'addBreak', targetName: name, date, startTime, endTime });
+    if (res.ok) {
+      $('peBreakStart').value = '';
+      $('peBreakEnd').value = '';
       loadPunchesForEdit();
       msg.className = 'msg ok';
       msg.textContent = res.message;
