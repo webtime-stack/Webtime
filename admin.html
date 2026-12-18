@@ -369,6 +369,7 @@
 
     <button class="nav-item active" data-page="payroll"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></span>หน้าหลัก</button>
     <button class="nav-item" data-page="adjust"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16" cy="14" r="1"/></svg></span>พิเศษ / หักเงิน</button>
+    <button class="nav-item" data-page="shifts"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>รอบกะค้าง</button>
     <button class="nav-item" data-page="employee"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.3-5 6.5-5s5.7 1.8 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2 .4 3.4 2 4 4.5"/></svg></span>จัดการพนักงาน</button>
     <button class="nav-item" data-page="admin"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l2 2M14 9l2 2"/></svg></span>ผู้ดูแลระบบ</button>
 
@@ -460,6 +461,45 @@
       </section>
 
       <!-- ===== จัดการพนักงาน ===== -->
+      <!-- ===== รอบกะค้าง ===== -->
+      <section data-section="shifts" class="hidden">
+        <div class="page-head">
+          <div class="title-block">
+            <h1>รอบกะค้าง</h1>
+            <div class="sub">พนักงานที่ลงเวลาเข้างานแล้วยังไม่ได้ออกงาน ปิดรอบได้ด้วยตนเอง</div>
+          </div>
+          <div class="toolbar no-print">
+            <button id="shiftRefreshBtn" class="btn outline">รีเฟรช</button>
+          </div>
+        </div>
+
+        <div class="card card-pad">
+          <h2>รายการรอบกะที่เปิดอยู่</h2>
+          <div id="shiftList"></div>
+        </div>
+
+        <div class="card card-pad">
+          <h2>ปิดรอบกะ</h2>
+          <div class="grid2">
+            <div class="field" style="margin:0">
+              <label for="closeShiftName">พนักงาน</label>
+              <select id="closeShiftName"></select>
+            </div>
+            <div class="field" style="margin:0">
+              <label for="closeShiftDate">วันที่ออกงานจริง</label>
+              <input id="closeShiftDate" type="date">
+            </div>
+            <div class="field full" style="margin:0">
+              <label for="closeShiftTime">เวลาออกงานจริง</label>
+              <input id="closeShiftTime" type="time">
+            </div>
+          </div>
+          <div class="hint">ระบุวันและเวลาที่พนักงานออกงานจริง ระบบจะคำนวณชั่วโมงทำงานตามเวลานั้น</div>
+          <div class="form-actions"><button id="closeShiftBtn" class="btn">ปิดรอบกะ</button></div>
+          <div id="closeShiftMsg" class="msg"></div>
+        </div>
+      </section>
+
       <section data-section="employee" class="hidden">
         <div class="page-head">
           <div class="title-block">
@@ -694,6 +734,7 @@ function adminPost(body, label = 'SAVING') {
 
 /* ---------- สลับหน้า ---------- */
 function showSection(name) {
+  if (name === 'shifts') loadOpenShifts();
   document.querySelectorAll('[data-section]').forEach(s => s.classList.toggle('hidden', s.dataset.section !== name));
   document.querySelectorAll('.nav-item[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === name));
   $('sidebar').classList.remove('open');
@@ -782,6 +823,78 @@ async function refreshLists() {
     if (adm.ok) fillSelect($('resetAdminName'), adm.names);
   } catch (e) { /* ข้อผิดพลาดจะแสดงตอนทำรายการ */ }
 }
+
+/* ---------- รอบกะค้าง ---------- */
+let openShifts = [];
+const todayIso = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+
+async function loadOpenShifts() {
+  const list = $('shiftList');
+  list.innerHTML = '<div class="hint">กำลังโหลด...</div>';
+  try {
+    const res = await adminPost({ action: 'openShifts' }, null);
+    if (!res.ok) {
+      if (res.expired || res.error === 'หมดเวลาการใช้งาน') return;
+      list.innerHTML = `<div class="empty">${esc(res.error)}</div>`;
+      return;
+    }
+    openShifts = res.shifts;
+    fillSelect($('closeShiftName'), openShifts.map(s => s.name));
+    if (!openShifts.length) {
+      list.innerHTML = '<div class="empty">ไม่มีรอบกะที่ค้างอยู่</div>';
+      return;
+    }
+    list.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>พนักงาน</th><th>เข้างานเมื่อ</th><th>สถานะ</th><th></th></tr></thead>
+          <tbody>${openShifts.map((s, i) => `
+            <tr>
+              <td>${esc(s.name)}</td>
+              <td>${thaiDate(s.startDate)} ${esc(s.startTime)}</td>
+              <td>${s.stale ? '<span style="color:#b45309;font-weight:600">เกิน 16 ชม.</span>' : 'ยังเปิดอยู่'}${s.lastEvent === 'เริ่มพัก' ? ' · กำลังพัก' : ''}</td>
+              <td><button class="btn outline" data-pick="${i}">เลือกปิดรอบ</button></td>
+            </tr>`).join('')}</tbody>
+        </table>
+      </div>`;
+    list.querySelectorAll('[data-pick]').forEach(btn => btn.addEventListener('click', () => {
+      const s = openShifts[Number(btn.dataset.pick)];
+      $('closeShiftName').value = s.name;
+      $('closeShiftDate').value = todayIso();
+      $('closeShiftTime').value = '';
+      $('closeShiftTime').focus();
+      showMsg($('closeShiftMsg'), '', true);
+      $('closeShiftMsg').className = 'msg';
+    }));
+  } catch (e) {
+    list.innerHTML = '<div class="empty">โหลดข้อมูลไม่สำเร็จ</div>';
+  }
+}
+
+$('shiftRefreshBtn').addEventListener('click', loadOpenShifts);
+
+$('closeShiftBtn').addEventListener('click', async () => {
+  const msg = $('closeShiftMsg');
+  const name = $('closeShiftName').value;
+  const date = $('closeShiftDate').value;
+  const time = $('closeShiftTime').value;
+  if (!name) return showMsg(msg, 'กรุณาเลือกพนักงาน', false);
+  if (!date || !time) return showMsg(msg, 'กรุณาระบุวันที่และเวลาออกงาน', false);
+  if (!confirm(`ยืนยันปิดรอบกะของ "${name}" ที่ออกงาน ${date} เวลา ${time} ?`)) return;
+  try {
+    const res = await adminPost({ action: 'closeOpenShift', targetName: name, date, time });
+    if (res.ok) {
+      showMsg(msg, res.message, true);
+      $('closeShiftDate').value = '';
+      $('closeShiftTime').value = '';
+      loadOpenShifts();
+    } else {
+      showMsg(msg, res.error, false);
+    }
+  } catch (e) {
+    showMsg(msg, 'เชื่อมต่อไม่ได้ กรุณาลองใหม่', false);
+  }
+});
 
 /* ---------- รายงานสรุป ---------- */
 $('loadBtn').addEventListener('click', loadSummary);
