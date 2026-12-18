@@ -467,7 +467,7 @@
         <div class="page-head">
           <div class="title-block">
             <h1>แก้ไขเวลาลงเวลา</h1>
-            <div class="sub">แก้เวลาที่พนักงานกดผิด เช่น พักจริง 10:00 แต่กดเป็น 10:30</div>
+            <div class="sub"></div>
           </div>
         </div>
 
@@ -868,7 +868,7 @@ async function refreshLists() {
 /* ---------- แก้ไขเวลาลงเวลา ---------- */
 let peRows = [];
 let peEditing = null;
-$('peDate').value = todayIso();
+$('peDate').value = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
 async function loadPunchesForEdit() {
   const name = $('pePerson').value;
